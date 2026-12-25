@@ -1,0 +1,7 @@
+.buildozer/
+bin/
+__pycache__/
+*.pyc
+.kivy/
+shots/
+shot_test*.py
