@@ -51,15 +51,12 @@ jobs:
           python3 -c "import sys; print('resolved python3 ->', sys.executable, sys.version)"
 
       - name: Install buildozer and cython
-        # Pin python-for-android to 2024.1.21: the latest release (2026.5.9)
-        # builds its internal "host python" tool from source as CPython 3.14.2,
-        # whose bundled pip is broken inside the venv p4a creates for pip-only
-        # requirements (ImportError: cannot import name 'capture_logging').
-        # 2024.1.21 builds host python 3.11.5 instead, avoiding that bug, and
-        # still enforces NDK>=25 same as the newer release.
+        # Note: buildozer does NOT use any pip-installed python-for-android -
+        # it always git-clones kivy/python-for-android itself (branch set via
+        # p4a.branch in buildozer.spec, pinned there for this exact reason).
         run: |
           pip install --upgrade pip
-          pip install buildozer==1.5.0 cython==0.29.36 "python-for-android==2024.1.21"
+          pip install buildozer==1.5.0 cython==0.29.36
 
       - name: Build with Buildozer
         run: |

@@ -19,6 +19,13 @@ android.api = 33
 android.minapi = 21
 android.ndk = 25b
 android.build_tools = 34.0.0
+
+# Pin python-for-android to a tagged release instead of buildozer's default
+# "master" branch: master currently builds its internal hostpython from
+# source as CPython 3.14.2, whose bundled pip is broken inside the venv p4a
+# creates for pip-only requirements. v2024.01.21 builds hostpython 3.11.5,
+# avoiding that bug, and still enforces NDK>=25 the same as current master.
+p4a.branch = v2024.01.21
 android.accept_sdk_license = True
 android.archs = arm64-v8a, armeabi-v7a
 android.allow_backup = True
