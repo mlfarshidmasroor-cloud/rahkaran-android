@@ -31,13 +31,24 @@ jobs:
             build-essential ccache libltdl-dev
 
       - name: Pin system python3 to the setup-python interpreter
-        # python-for-android calls the absolute path /usr/bin/python3 (not the
-        # PATH-resolved "python3") when it creates its own venvs for pip-only
-        # requirements. If /usr/bin/python3 is a newer default (e.g. 3.14) its
-        # bundled pip can be broken/mismatched. Force it to the 3.11 we set up.
+        # python-for-android spawns "python3 -m venv venv" to install pure-python
+        # requirements. Whatever "python3" resolves to on this runner's default
+        # PATH is a much newer release (3.14) whose bundled pip is broken/mismatched
+        # in that venv. Force every "python3" on PATH, in every common bin dir, to
+        # be the 3.11 that actions/setup-python just installed.
         run: |
-          sudo ln -sf "$(which python3)" /usr/bin/python3
-          /usr/bin/python3 --version
+          PY311="$(which python3)"
+          echo "Using as the only python3: $PY311"
+          "$PY311" --version
+          for d in /usr/bin /usr/local/bin /opt/hostedtoolcache/Python/*/x64/bin; do
+            if [ -d "$d" ] && [ "$d" != "$(dirname "$PY311")" ]; then
+              sudo ln -sf "$PY311" "$d/python3" 2>/dev/null || true
+            fi
+          done
+          echo "PATH=$PATH"
+          type -a python3
+          hash -r
+          python3 -c "import sys; print('resolved python3 ->', sys.executable, sys.version)"
 
       - name: Install buildozer and cython
         run: |
