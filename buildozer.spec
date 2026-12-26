@@ -7,7 +7,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf,json
 version = 1.0
 
-requirements = python3,kivy==2.3.2,openpyxl,arabic_reshaper,python-bidi,plyer,pyjnius,et_xmlfile
+requirements = python3,kivy==2.3.2,filetype,openpyxl,arabic_reshaper,python-bidi,plyer,pyjnius,et_xmlfile
 
 icon.filename = assets/icon.png
 
