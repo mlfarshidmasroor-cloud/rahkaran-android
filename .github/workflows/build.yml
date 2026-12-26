@@ -26,9 +26,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config \
+            git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
             zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev automake \
             build-essential ccache libltdl-dev
+
+      - name: Pin system python3 to the setup-python interpreter
+        # python-for-android calls the absolute path /usr/bin/python3 (not the
+        # PATH-resolved "python3") when it creates its own venvs for pip-only
+        # requirements. If /usr/bin/python3 is a newer default (e.g. 3.14) its
+        # bundled pip can be broken/mismatched. Force it to the 3.11 we set up.
+        run: |
+          sudo ln -sf "$(which python3)" /usr/bin/python3
+          /usr/bin/python3 --version
 
       - name: Install buildozer and cython
         run: |
