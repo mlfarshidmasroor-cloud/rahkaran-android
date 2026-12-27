@@ -89,6 +89,10 @@ jobs:
             adb logcat -G 16M || true
             adb logcat -c
             adb install -r apk/test.apk
+            # مجوزهای حافظه را از قبل می‌دهیم تا دیالوگ سیستمی روی صفحه نیاید و
+            # مختصات لمس (تپ) قابل‌اعتماد بماند.
+            adb shell pm grant ir.mashhadleather.rahkaranimport android.permission.READ_EXTERNAL_STORAGE || true
+            adb shell pm grant ir.mashhadleather.rahkaranimport android.permission.WRITE_EXTERNAL_STORAGE || true
             echo "---- first launch (installs/extracts python bundle, can take a while) ----"
             adb shell monkey -p ir.mashhadleather.rahkaranimport -c android.intent.category.LAUNCHER 1
             sleep 60
@@ -105,6 +109,10 @@ jobs:
             echo "---- is the app process still alive? ----"
             adb shell pidof ir.mashhadleather.rahkaranimport && echo "STILL RUNNING" || echo "NOT RUNNING (crashed or exited)"
             adb exec-out screencap -p > /tmp/screen.png || true
+            echo "---- tap first section card (should navigate to a sub-screen) ----"
+            adb shell input tap 160 184
+            sleep 2
+            adb exec-out screencap -p > /tmp/screen_after_tap.png || true
             sleep 2
             kill "$LOGCAT_PID" || true
             sleep 1
@@ -138,6 +146,8 @@ jobs:
         with:
           tag_name: diag-screenshot
           name: "Diagnostic screenshot"
-          files: /tmp/screen.png
+          files: |
+            /tmp/screen.png
+            /tmp/screen_after_tap.png
           make_latest: false
         continue-on-error: true
