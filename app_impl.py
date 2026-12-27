@@ -349,6 +349,11 @@ class SectionScreen(Screen):
         self.body.bind(minimum_height=self.body.setter("height"))
         scroll.add_widget(self.body)
         root.add_widget(scroll)
+        # رفع همان مشکل اسکرول‌ویو که در HomeScreen توضیح داده شد؛ بدنه این صفحه
+        # هم بعداً توسط _build_body پر میشود، پس باید بعد از آن هم scroll_y را تنظیم کنیم.
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0.3)
+        self._main_scroll = scroll
 
         # ------- نوار پایین: اجرا + پیشرفت + لاگ
         bottom = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(150),
@@ -369,6 +374,10 @@ class SectionScreen(Screen):
 
         self.stats = {}
         self._build_body()
+        # بدنه الان توسط _build_body پر شده؛ یک بار دیگر هم scroll_y را در فریم بعدی
+        # تنظیم میکنیم تا مطمئن شویم محتوای تازه‌اضافه‌شده قابل مشاهده است.
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0.3)
 
     # زیرکلاس‌ها این را پر می‌کنند
     def _build_body(self):
@@ -863,6 +872,11 @@ class HomeScreen(Screen):
             grid.add_widget(card)
         scroll.add_widget(grid)
         root.add_widget(scroll)
+        # ScrollView میتواند درست بعد از ساخت، چون ارتفاع واقعی grid با یک فریم تأخیر
+        # محاسبه میشود (minimum_height)، در موقعیت اسکرول اشتباه بماند و محتوا نامرئی
+        # به نظر برسد؛ با تنظیم صریح scroll_y در فریم بعدی این را رفع میکنیم.
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0.3)
         print("DEBUGLOG HomeScreen.__init__ DONE, grid children=%d root children=%d" % (
             len(grid.children), len(root.children)))
 
