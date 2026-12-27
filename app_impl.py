@@ -18,6 +18,7 @@ from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.properties import BooleanProperty, ListProperty, StringProperty
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
@@ -188,6 +189,11 @@ class Card(BoxLayout):
         self._border.size = self.size
         self._bg.pos = (self.pos[0] + 1.5, self.pos[1] + 1.5)
         self._bg.size = (self.size[0] - 3, self.size[1] - 3)
+
+
+class CardButton(ButtonBehavior, Card):
+    """مثل Card ولی کل جعبه (نه فقط نیمی از آن) قابل‌کلیک است."""
+    pass
 
 
 def show_popup(title_fa, msg_fa):
@@ -860,12 +866,11 @@ class HomeScreen(Screen):
         grid.add_widget(RLabel(text_fa="یکی از بخش‌ها را انتخاب کنید", color=MUTED, size_sp=12,
                                size_hint_y=None, height=dp(24), halign="center"))
         for key, title_fa in SECTIONS:
-            card = Card(orientation="horizontal", size_hint_y=None, height=dp(64), padding=(dp(16), dp(10)))
-            lbl = RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=14)
+            card = CardButton(orientation="horizontal", size_hint_y=None, height=dp(64),
+                               padding=(dp(16), dp(10)))
+            card.bind(on_release=lambda inst, k=key: self.open_section(k))
+            lbl = RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=14, halign="center")
             card.add_widget(lbl)
-            btn_overlay = Button(background_normal="", background_color=(0, 0, 0, 0))
-            btn_overlay.bind(on_release=lambda inst, k=key: self.open_section(k))
-            card.add_widget(btn_overlay)
             grid.add_widget(card)
         scroll.add_widget(grid)
         root.add_widget(scroll)
