@@ -8,6 +8,7 @@
 import traceback
 
 from kivy.app import App
+from kivy.logger import Logger
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.textinput import TextInput
 from kivy.uix.label import Label
@@ -43,4 +44,9 @@ if __name__ == "__main__":
     try:
         _run_real_app()
     except Exception:
-        CrashApp(traceback.format_exc()).run()
+        tb = traceback.format_exc()
+        # قبلاً این خطا فقط روی صفحه (داخل TextInput) نشان داده می‌شد و هرگز در
+        # logcat چاپ نمی‌شد؛ حالا آن را هم در لاگ می‌نویسیم تا بتوان از راه دور
+        # (بدون نیاز به دسترسی به خود گوشی) آن را خواند.
+        Logger.error("DEBUGLOG: CRASH in _run_real_app:\n" + tb)
+        CrashApp(tb).run()
