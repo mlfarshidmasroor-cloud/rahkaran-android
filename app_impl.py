@@ -14,7 +14,6 @@ import traceback
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.text import LabelBase
-from kivy.logger import Logger
 from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp, sp
@@ -44,8 +43,6 @@ if platform == "android":
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_REG = os.path.join(HERE, "fonts", "Vazirmatn-Regular.ttf")
 FONT_BOLD = os.path.join(HERE, "fonts", "Vazirmatn-SemiBold.ttf")
-Logger.info("DEBUGLOG: FONT_REG=%r exists=%s FONT_BOLD=%r exists=%s" % (
-    FONT_REG, os.path.exists(FONT_REG), FONT_BOLD, os.path.exists(FONT_BOLD)))
 LabelBase.register(name="VazirReg", fn_regular=FONT_REG)
 LabelBase.register(name="VazirBold", fn_regular=FONT_BOLD)
 
@@ -837,7 +834,6 @@ SECTIONS = [
 
 class HomeScreen(Screen):
     def __init__(self, app_ref, **kw):
-        Logger.info("DEBUGLOG: HomeScreen.__init__ ENTER")
         super().__init__(**kw)
         self.app_ref = app_ref
         root = BoxLayout(orientation="vertical")
@@ -878,8 +874,6 @@ class HomeScreen(Screen):
         # به نظر برسد؛ با تنظیم صریح scroll_y در فریم بعدی این را رفع میکنیم.
         Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0)
         Clock.schedule_once(lambda dt: setattr(scroll, "scroll_y", 1), 0.3)
-        Logger.info("DEBUGLOG: HomeScreen.__init__ DONE, grid children=%d root children=%d" % (
-            len(grid.children), len(root.children)))
 
     def open_section(self, key):
         self.manager.transition = SlideTransition(direction="left")
@@ -899,7 +893,6 @@ class RahkaranApp(App):
         sm.add_widget(FixedScreen(self, name="fixed"))
         sm.add_widget(OutletScreen(self, name="outlet"))
         sm.add_widget(StockScreen(self, name="stock"))
-        Logger.info("DEBUGLOG: build() DONE, sm.current=%r sm.children=%d" % (sm.current, len(sm.children)))
         return sm
 
 
