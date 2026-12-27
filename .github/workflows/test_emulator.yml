@@ -105,12 +105,7 @@ jobs:
             grep -iE "rahkaranimport|python|kivy|FATAL|AndroidRuntime|signal|crash|Traceback|Error" /tmp/logcat_full.txt | tail -n 300 || true
             echo "========== SCREENSHOT (base64, print to view inline) =========="
             pip install --quiet pillow 2>/dev/null || pip3 install --quiet pillow 2>/dev/null || true
-            python3 -c "
-from PIL import Image
-im = Image.open('/tmp/screen.png').convert('RGB')
-im.thumbnail((360, 640))
-im.save('/tmp/screen_small.jpg', quality=60)
-" || cp /tmp/screen.png /tmp/screen_small.jpg
+            python3 -c "from PIL import Image; im = Image.open('/tmp/screen.png').convert('RGB'); im.thumbnail((360, 640)); im.save('/tmp/screen_small.jpg', quality=60)" || cp /tmp/screen.png /tmp/screen_small.jpg
             base64 -w0 /tmp/screen_small.jpg > /tmp/screen.b64 || true
             wc -c /tmp/screen.b64 || true
             echo "BASE64_START"
