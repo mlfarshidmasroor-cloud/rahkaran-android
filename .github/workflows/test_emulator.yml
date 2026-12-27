@@ -86,6 +86,7 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
+            adb logcat -G 16M || true
             adb logcat -c
             adb install -r apk/test.apk
             echo "---- first launch (installs/extracts python bundle, can take a while) ----"
@@ -94,13 +95,20 @@ jobs:
             adb shell am force-stop ir.mashhadleather.rahkaranimport || true
             sleep 2
             adb logcat -c
+            # از همین الان لاگ را به‌صورت پیوسته در یک فایل ذخیره می‌کنیم تا چرخش
+            # بافر logcat به‌خاطر شلوغی سیستم، خطوط اولیهٔ برنامه را از بین نبرد.
+            adb logcat -v threadtime > /tmp/logcat_stream.txt &
+            LOGCAT_PID=$!
             echo "---- second launch (bundle already extracted, should be fast) ----"
             adb shell monkey -p ir.mashhadleather.rahkaranimport -c android.intent.category.LAUNCHER 1
             sleep 20
             echo "---- is the app process still alive? ----"
             adb shell pidof ir.mashhadleather.rahkaranimport && echo "STILL RUNNING" || echo "NOT RUNNING (crashed or exited)"
             adb exec-out screencap -p > /tmp/screen.png || true
-            adb logcat -d > /tmp/logcat_full.txt
+            sleep 2
+            kill "$LOGCAT_PID" || true
+            sleep 1
+            cp /tmp/logcat_stream.txt /tmp/logcat_full.txt
             echo "========== DEBUGLOG lines only =========="
             grep -i "DEBUGLOG" /tmp/logcat_full.txt || echo "(no DEBUGLOG lines found)"
             echo "========== FILTERED: app / crash / python lines =========="
