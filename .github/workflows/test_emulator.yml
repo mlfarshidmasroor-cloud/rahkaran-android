@@ -86,13 +86,37 @@ jobs:
           script: |
             adb logcat -c
             adb install -r apk/test.apk
+            echo "---- first launch (installs/extracts python bundle, can take a while) ----"
+            adb shell monkey -p ir.mashhadleather.rahkaranimport -c android.intent.category.LAUNCHER 1
+            sleep 60
+            adb shell am force-stop ir.mashhadleather.rahkaranimport || true
+            sleep 2
+            adb logcat -c
+            echo "---- second launch (bundle already extracted, should be fast) ----"
             adb shell monkey -p ir.mashhadleather.rahkaranimport -c android.intent.category.LAUNCHER 1
             sleep 20
+            echo "---- is the app process still alive? ----"
+            adb shell pidof ir.mashhadleather.rahkaranimport && echo "STILL RUNNING" || echo "NOT RUNNING (crashed or exited)"
+            adb exec-out screencap -p > /tmp/screen.png || true
             adb logcat -d > /tmp/logcat_full.txt
             echo "========== FULL LOGCAT (end) =========="
             tail -n 400 /tmp/logcat_full.txt
             echo "========== FILTERED: app / crash / python lines =========="
             grep -iE "rahkaranimport|python|kivy|FATAL|AndroidRuntime|signal|crash|Traceback|Error" /tmp/logcat_full.txt | tail -n 300 || true
+            echo "========== SCREENSHOT (base64, print to view inline) =========="
+            pip install --quiet pillow 2>/dev/null || pip3 install --quiet pillow 2>/dev/null || true
+            python3 -c "
+from PIL import Image
+im = Image.open('/tmp/screen.png').convert('RGB')
+im.thumbnail((360, 640))
+im.save('/tmp/screen_small.jpg', quality=60)
+" || cp /tmp/screen.png /tmp/screen_small.jpg
+            base64 -w0 /tmp/screen_small.jpg > /tmp/screen.b64 || true
+            wc -c /tmp/screen.b64 || true
+            echo "BASE64_START"
+            cat /tmp/screen.b64 || true
+            echo ""
+            echo "BASE64_END"
 
       - name: Upload full logcat
         if: always()
@@ -100,3 +124,10 @@ jobs:
         with:
           name: crash-logcat
           path: /tmp/logcat_full.txt
+
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-screenshot
+          path: /tmp/screen.png
