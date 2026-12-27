@@ -101,10 +101,11 @@ jobs:
             adb shell pidof ir.mashhadleather.rahkaranimport && echo "STILL RUNNING" || echo "NOT RUNNING (crashed or exited)"
             adb exec-out screencap -p > /tmp/screen.png || true
             adb logcat -d > /tmp/logcat_full.txt
-            echo "========== FULL LOGCAT (end) =========="
-            tail -n 400 /tmp/logcat_full.txt
+            echo "========== DEBUGLOG lines only =========="
+            grep -i "DEBUGLOG" /tmp/logcat_full.txt || echo "(no DEBUGLOG lines found)"
             echo "========== FILTERED: app / crash / python lines =========="
             grep -iE "rahkaranimport|python|kivy|FATAL|AndroidRuntime|signal|crash|Traceback|Error" /tmp/logcat_full.txt | tail -n 300 || true
+            gzip -k /tmp/logcat_full.txt -c > /tmp/logcat_full.txt.gz
 
       - name: Upload full logcat
         if: always()
@@ -112,6 +113,16 @@ jobs:
         with:
           name: crash-logcat
           path: /tmp/logcat_full.txt
+
+      - name: Publish full logcat as a release asset (so it can be fetched outside the blocked artifact-storage host)
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: diag-screenshot
+          name: "Diagnostic screenshot"
+          files: /tmp/logcat_full.txt.gz
+          make_latest: false
+        continue-on-error: true
 
       - name: Publish full-res screenshot as a release asset (so it can be fetched outside the blocked artifact-storage host)
         if: always()
