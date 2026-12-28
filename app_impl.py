@@ -212,12 +212,94 @@ def warn(msg_fa):
 
 
 # ================================================================== انتخاب فایل
+_plyer_downloads_patched = False
+
+
+def _copy_content_uri_to_cache(uri):
+    """هر محتوای content:// را (صرف‌نظر از ارائه‌دهنده: دانلودها، درایو، حافظهٔ
+    داخلی و ...) مستقیماً از طریق ContentResolver در یک فایل موقتِ داخل
+    حافظهٔ خودِ برنامه کپی می‌کند. برخلاف روش قدیمی پلایر (که سعی می‌کند مسیر
+    واقعی فایل را روی دیسک حدس بزند)، این روش به قالب شناسهٔ سند وابسته نیست
+    و همیشه کار می‌کند."""
+    import os
+    import time
+    from android import mActivity
+    from jnius import autoclass
+
+    resolver = mActivity.getContentResolver()
+    name = "selected_file.xlsx"
+    try:
+        cursor = resolver.query(uri, None, None, None, None)
+        if cursor is not None:
+            if cursor.moveToFirst():
+                idx = cursor.getColumnIndex("_display_name")
+                if idx >= 0:
+                    n = cursor.getString(idx)
+                    if n:
+                        name = n
+            cursor.close()
+    except Exception:
+        pass
+
+    in_stream = resolver.openInputStream(uri)
+    BufferedInputStream = autoclass("java.io.BufferedInputStream")
+    FileOutputStream = autoclass("java.io.FileOutputStream")
+    bis = BufferedInputStream(in_stream)
+    cache_dir = mActivity.getCacheDir().getAbsolutePath()
+    dest = os.path.join(cache_dir, "picked_%d_%s" % (int(time.time() * 1000), name))
+    fos = FileOutputStream(dest)
+    buf = bytearray(65536)
+    try:
+        while True:
+            n = bis.read(buf)
+            if n == -1:
+                break
+            fos.write(buf, 0, n)
+        fos.flush()
+    finally:
+        fos.close()
+        bis.close()
+    return dest
+
+
+def _patch_plyer_downloads_handler():
+    """اصلاح یک باگ شناخته‌شده و رفع‌نشدهٔ کتابخانهٔ plyer: هنگام انتخاب فایل از
+    میانبر «Downloads» در انتخاب‌گر فایل اندروید (نسخه‌های جدید)، شناسهٔ سند
+    به‌شکل چیزی مثل «msf:11» برمی‌گردد که با فرض عددی‌بودن در plyer جور
+    درنمی‌آید و باعث شکست کامل انتخاب فایل (و برگشت‌نخوردن مسیر به برنامه)
+    می‌شود. این تابع آن متد را با نسخه‌ای جایگزین می‌کند که ابتدا روش اصلی
+    plyer را امتحان می‌کند و در صورت شکست، محتوای فایل را مستقیماً کپی می‌کند."""
+    global _plyer_downloads_patched
+    if _plyer_downloads_patched:
+        return
+    try:
+        from plyer.platforms.android.filechooser import AndroidFileChooser
+    except Exception:
+        return
+
+    _orig = AndroidFileChooser._handle_downloads_documents
+
+    def _patched(uri):
+        try:
+            p = _orig(uri)
+            if p:
+                return p
+        except Exception:
+            pass
+        return _copy_content_uri_to_cache(uri)
+
+    AndroidFileChooser._handle_downloads_documents = staticmethod(_patched)
+    _plyer_downloads_patched = True
+
+
 def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
     try:
         from plyer import filechooser
     except Exception as e:
         warn(f"امکان بازکردن انتخاب‌گر فایل نیست: {e}")
         return
+
+    _patch_plyer_downloads_handler()
 
     def cb(selection):
         if selection:
