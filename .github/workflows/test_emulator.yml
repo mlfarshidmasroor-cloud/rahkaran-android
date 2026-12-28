@@ -132,6 +132,9 @@ jobs:
             adb shell input tap 90 290
             sleep 3
             adb exec-out screencap -p > /tmp/screen_after_pick.png || true
+            echo "---- wait a bit more for the GL surface to settle, then check again ----"
+            sleep 5
+            adb exec-out screencap -p > /tmp/screen_after_pick_settled.png || true
             adb logcat -d | tail -n 120
             sleep 2
             kill "$LOGCAT_PID" || true
