@@ -121,6 +121,10 @@ jobs:
             adb shell input tap 160 191
             sleep 3
             adb exec-out screencap -p > /tmp/screen_picker.png || true
+            echo "---- open the picker's drawer (hamburger icon) to browse to Downloads ----"
+            adb shell input tap 35 55
+            sleep 2
+            adb exec-out screencap -p > /tmp/screen_picker_drawer.png || true
             adb logcat -d | tail -n 60
             sleep 2
             kill "$LOGCAT_PID" || true
@@ -159,5 +163,6 @@ jobs:
             /tmp/screen.png
             /tmp/screen_after_tap.png
             /tmp/screen_picker.png
+            /tmp/screen_picker_drawer.png
           make_latest: false
         continue-on-error: true
