@@ -129,7 +129,7 @@ jobs:
             adb shell input tap 100 164
             sleep 2
             adb exec-out screencap -p > /tmp/screen_picker_downloads.png || true
-            adb shell input tap 160 164
+            adb shell input tap 90 290
             sleep 3
             adb exec-out screencap -p > /tmp/screen_after_pick.png || true
             adb logcat -d | tail -n 120
