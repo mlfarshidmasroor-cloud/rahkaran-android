@@ -301,7 +301,18 @@ def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
 
     _patch_plyer_downloads_handler()
 
+    def _fix_scroll(dt=None):
+        app = App.get_running_app()
+        if app is not None and hasattr(app, "_fix_scroll_now"):
+            app._fix_scroll_now()
+
     def cb(selection):
+        # برگشتن از انتخاب‌گر فایل اندروید سرفیس GL را دوباره می‌سازد و می‌تواند
+        # موقعیت اسکرول صفحه را به‌هم بزند؛ صرف‌نظر از موفق یا ناموفق بودن
+        # انتخاب، آن را اصلاح می‌کنیم.
+        Clock.schedule_once(_fix_scroll, 0)
+        Clock.schedule_once(_fix_scroll, 0.3)
+        Clock.schedule_once(_fix_scroll, 1.0)
         if selection:
             Clock.schedule_once(lambda dt: on_path(selection[0]))
 
@@ -968,6 +979,18 @@ class HomeScreen(Screen):
 
 
 # ================================================================== برنامه
+def _reset_scrollviews(widget):
+    """همهٔ ScrollViewهای داخل این ویجت (و فرزندانش) را به بالا برمی‌گرداند.
+    وقتی برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل اندروید) برمی‌گردد،
+    سرفیس GL از نو ساخته می‌شود و موقعیت اسکرول می‌تواند روی ناحیه‌ای خالی
+    بماند و محتوای واقعاً موجود نامرئی به نظر برسد؛ این تابع آن را رفع می‌کند."""
+    from kivy.uix.scrollview import ScrollView
+    if isinstance(widget, ScrollView):
+        widget.scroll_y = 1
+    for c in list(widget.children):
+        _reset_scrollviews(c)
+
+
 class RahkaranApp(App):
     title = "ابزار ایمپورت راهکاران"
 
@@ -980,6 +1003,22 @@ class RahkaranApp(App):
         sm.add_widget(FixedScreen(self, name="fixed"))
         sm.add_widget(OutletScreen(self, name="outlet"))
         sm.add_widget(StockScreen(self, name="stock"))
+        self.sm = sm
         return sm
+
+    def _fix_scroll_now(self, dt=None):
+        if hasattr(self, "sm"):
+            _reset_scrollviews(self.sm)
+
+    def on_resume(self):
+        # هر بار برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل) برمی‌گردد
+        Clock.schedule_once(self._fix_scroll_now, 0)
+        Clock.schedule_once(self._fix_scroll_now, 0.3)
+        Clock.schedule_once(self._fix_scroll_now, 1.0)
+        return True
+
+    def on_start(self):
+        Clock.schedule_once(self._fix_scroll_now, 0)
+        Clock.schedule_once(self._fix_scroll_now, 0.3)
 
 
