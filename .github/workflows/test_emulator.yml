@@ -176,5 +176,6 @@ jobs:
             /tmp/screen_picker_drawer.png
             /tmp/screen_picker_downloads.png
             /tmp/screen_after_pick.png
+            /tmp/screen_after_pick_settled.png
           make_latest: false
         continue-on-error: true
