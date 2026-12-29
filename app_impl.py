@@ -29,6 +29,7 @@ from kivy.uix.popup import Popup
 from kivy.uix.screenmanager import Screen, ScreenManager, SlideTransition
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
 from kivy.utils import platform
 
 import core
@@ -317,13 +318,21 @@ def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
         if app is not None and hasattr(app, "_fix_scroll_now"):
             app._fix_scroll_now()
 
+    def _kick(dt=None):
+        app = App.get_running_app()
+        if app is not None and hasattr(app, "_kick_redraw"):
+            app._kick_redraw()
+
     def cb(selection):
         # برگشتن از انتخاب‌گر فایل اندروید سرفیس GL را دوباره می‌سازد و می‌تواند
-        # موقعیت اسکرول صفحه را به‌هم بزند؛ صرف‌نظر از موفق یا ناموفق بودن
-        # انتخاب، آن را اصلاح می‌کنیم.
+        # موقعیت اسکرول صفحه را به‌هم بزند یا باعث شود صفحه کاملاً سیاه بماند؛
+        # صرف‌نظر از موفق یا ناموفق بودن انتخاب، هر دو را اصلاح می‌کنیم.
         Clock.schedule_once(_fix_scroll, 0)
         Clock.schedule_once(_fix_scroll, 0.3)
         Clock.schedule_once(_fix_scroll, 1.0)
+        Clock.schedule_once(_kick, 0)
+        Clock.schedule_once(_kick, 0.3)
+        Clock.schedule_once(_kick, 1.0)
         if selection:
             Clock.schedule_once(lambda dt: on_path(selection[0]))
 
@@ -1027,12 +1036,31 @@ class RahkaranApp(App):
             _reset_scrollviews(self.sm)
             Logger.info("DEBUGLOG: _fix_scroll_now done, current screen=%r" % (self.sm.current,))
 
+    def _kick_redraw(self, dt=None):
+        # باگ شناخته‌شدهٔ Kivy-on-Android: بعد از برگشت از یک اکتیویتی دیگر
+        # (مثل انتخاب‌گر فایل)، گاهی GL draw context نامعتبر می‌ماند و صفحه
+        # کاملاً سیاه باقی می‌ماند — حتی وقتی Clock/event loop پایتون کاملاً
+        # زنده و فعال است (که با DEBUGLOG heartbeat تأیید شد؛ یعنی مشکل از
+        # کار افتادن برنامه نیست). تنها راه‌حل شناخته‌شده در جامعهٔ Kivy این
+        # است که درخت ویجت را واقعاً تغییر دهیم (نه فقط canvas.ask_update)
+        # تا Kivy مجبور به صدور یک فریم واقعاً تازه شود.
+        try:
+            dummy = Widget(size=(1, 1), opacity=0)
+            Window.add_widget(dummy)
+            Clock.schedule_once(lambda dt2: Window.remove_widget(dummy), 0)
+            Logger.info("DEBUGLOG: _kick_redraw done")
+        except Exception:
+            Logger.error("DEBUGLOG: _kick_redraw failed:\n" + traceback.format_exc())
+
     def on_resume(self):
         # هر بار برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل) برمی‌گردد
         Logger.info("DEBUGLOG: App.on_resume() called")
         Clock.schedule_once(self._fix_scroll_now, 0)
         Clock.schedule_once(self._fix_scroll_now, 0.3)
         Clock.schedule_once(self._fix_scroll_now, 1.0)
+        Clock.schedule_once(self._kick_redraw, 0)
+        Clock.schedule_once(self._kick_redraw, 0.3)
+        Clock.schedule_once(self._kick_redraw, 1.0)
         return True
 
     def on_pause(self):
