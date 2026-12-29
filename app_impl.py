@@ -13,6 +13,7 @@ import traceback
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.logger import Logger
 from kivy.core.text import LabelBase
 from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle
@@ -1014,20 +1015,32 @@ class RahkaranApp(App):
         sm.add_widget(OutletScreen(self, name="outlet"))
         sm.add_widget(StockScreen(self, name="stock"))
         self.sm = sm
+        # DEBUGLOG موقت: هر ۲ ثانیه یک‌بار لاگ می‌کنیم تا ببینیم Clock/event loop
+        # پایتون بعد از برگشت از انتخاب‌گر فایل هم‌چنان تیک می‌خورد یا کاملاً متوقف
+        # شده (که اگر متوقف شده باشد، یعنی مشکل ربطی به رندر widget ها ندارد).
+        Clock.schedule_interval(lambda dt: Logger.info("DEBUGLOG: heartbeat tick"), 2.0)
         return sm
 
     def _fix_scroll_now(self, dt=None):
+        Logger.info("DEBUGLOG: _fix_scroll_now called, dt=%r" % (dt,))
         if hasattr(self, "sm"):
             _reset_scrollviews(self.sm)
+            Logger.info("DEBUGLOG: _fix_scroll_now done, current screen=%r" % (self.sm.current,))
 
     def on_resume(self):
         # هر بار برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل) برمی‌گردد
+        Logger.info("DEBUGLOG: App.on_resume() called")
         Clock.schedule_once(self._fix_scroll_now, 0)
         Clock.schedule_once(self._fix_scroll_now, 0.3)
         Clock.schedule_once(self._fix_scroll_now, 1.0)
         return True
 
+    def on_pause(self):
+        Logger.info("DEBUGLOG: App.on_pause() called")
+        return True
+
     def on_start(self):
+        Logger.info("DEBUGLOG: App.on_start() called")
         # درخواست پرمیژن‌ها را اینجا (بعد از ساخته‌شدن کامل UI) انجام می‌دهیم،
         # نه در سطح ماژول؛ دلیل را در بالای فایل (کنار _request_storage_permissions) ببینید.
         Clock.schedule_once(lambda dt: _request_storage_permissions(), 0.5)
