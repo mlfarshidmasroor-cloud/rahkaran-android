@@ -153,6 +153,7 @@ class RButton(Button):
     bg_color = ListProperty(ACCENT)
 
     def __init__(self, text_fa="", bold=True, size_sp=14, bg=ACCENT, fg=WHITE, **kw):
+        kw.setdefault("height", dp(48))
         super().__init__(text="", background_normal="", background_down="", background_color=(0, 0, 0, 0), **kw)
         self.font_name = "VazirBold" if bold else "VazirReg"
         self.font_size = sp(size_sp)
@@ -163,7 +164,8 @@ class RButton(Button):
         with self.canvas.before:
             self._c = Color(*self.bg_color)
             self._rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(12)])
-        self.bind(pos=self._redraw, size=self._redraw, bg_color=self._redraw, disabled=self._redraw)
+        self.bind(pos=self._redraw, size=self._redraw, bg_color=self._redraw,
+                  disabled=self._redraw, state=self._redraw)
 
     def set_text(self, text_fa):
         self._text_fa = text_fa
@@ -175,6 +177,9 @@ class RButton(Button):
         c = self.bg_color
         if self.disabled:
             c = (c[0], c[1], c[2], 0.45)
+        elif self.state == "down":
+            # بازخورد لمسی: کمی تیره‌تر وقتی دکمه فشرده شده
+            c = (c[0] * 0.82, c[1] * 0.82, c[2] * 0.82, c[3])
         self._c.rgba = c
 
 
@@ -191,7 +196,7 @@ class Card(BoxLayout):
         with self.canvas.before:
             Color(*BORDER)
             self._border = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(14)])
-            Color(*CARD)
+            self._bg_color = Color(*CARD)
             self._bg = RoundedRectangle(pos=(self.pos[0] + 1.5, self.pos[1] + 1.5),
                                         size=(self.size[0] - 3, self.size[1] - 3), radius=[dp(13)])
         self.bind(pos=self._redraw, size=self._redraw)
@@ -201,11 +206,19 @@ class Card(BoxLayout):
         self._border.size = self.size
         self._bg.pos = (self.pos[0] + 1.5, self.pos[1] + 1.5)
         self._bg.size = (self.size[0] - 3, self.size[1] - 3)
+        color = CARD
+        if getattr(self, "state", "normal") == "down":
+            # بازخورد لمسی برای CardButton: کمی روشن‌تر/آبی‌رنگ وقتی فشرده شده
+            color = (0.90, 0.94, 1, 1)
+        self._bg_color.rgba = color
 
 
 class CardButton(ButtonBehavior, Card):
     """مثل Card ولی کل جعبه (نه فقط نیمی از آن) قابل‌کلیک است."""
-    pass
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.bind(state=self._redraw)
 
 
 def show_popup(title_fa, msg_fa):
@@ -365,8 +378,8 @@ class FileStep(Card):
         self.add_widget(self.path_lbl)
 
         if on_pick is not None:
-            row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
-            btn = RButton(text_fa=picker_text, bg=(0.93, 0.95, 1, 1), fg=ACCENT, size_sp=12)
+            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+            btn = RButton(text_fa=picker_text, bg=(0.93, 0.95, 1, 1), fg=ACCENT, size_sp=13)
             btn.bind(on_release=lambda *a: pick_file(self._set_path_cb(on_pick)))
             row.add_widget(btn)
             self.add_widget(row)
@@ -399,7 +412,7 @@ class TitledEntry(Card):
     def __init__(self, title_fa, hint_fa=None, numeric=False, **kw):
         super().__init__(**kw)
         self.add_widget(RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=13))
-        self.input = TextInput(multiline=False, size_hint_y=None, height=dp(42), font_size=sp(13),
+        self.input = TextInput(multiline=False, size_hint_y=None, height=dp(46), font_size=sp(13),
                                 halign="right", input_filter=("int" if numeric else None),
                                 background_color=(0.97, 0.98, 1, 1), foreground_color=TEXT,
                                 cursor_color=ACCENT, padding=[dp(10), dp(10), dp(10), dp(10)])
@@ -415,8 +428,8 @@ class TitledEntry(Card):
 class CheckRow(Card):
     def __init__(self, label_fa, **kw):
         super().__init__(orientation="horizontal", **kw)
-        self.height = dp(46)
-        self.cb = CheckBox(size_hint_x=None, width=dp(32))
+        self.height = dp(50)
+        self.cb = CheckBox(size_hint_x=None, width=dp(36))
         self.add_widget(RLabel(text_fa=label_fa, color=TEXT, size_sp=12))
         self.add_widget(self.cb)
 
@@ -453,7 +466,8 @@ class SectionScreen(Screen):
             header._bg = RoundedRectangle(pos=header.pos, size=header.size, radius=[0, 0, dp(18), dp(18)])
         header.bind(pos=lambda *a: setattr(header._bg, "pos", header.pos),
                     size=lambda *a: setattr(header._bg, "size", header.size))
-        back = RButton(text_fa="بازگشت", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=12, size_hint_x=None, width=dp(90))
+        back = RButton(text_fa="بازگشت", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=13, size_hint_x=None,
+                       width=dp(96), height=dp(48))
         back.bind(on_release=lambda *a: self.go_home())
         header.add_widget(RLabel(text_fa=title_fa, bold=True, color=WHITE, size_sp=15))
         header.add_widget(back)
@@ -473,11 +487,11 @@ class SectionScreen(Screen):
         self._main_scroll = scroll
 
         # ------- نوار پایین: اجرا + پیشرفت + لاگ
-        bottom = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(150),
+        bottom = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(176),
                             padding=(dp(14), dp(6)), spacing=dp(6))
         self.progress_lbl = RLabel(text_fa="", color=AMBER, size_sp=11, size_hint_y=None, height=dp(18),
                                    halign="center")
-        self.run_btn = RButton(text_fa="ساخت خروجی", bold=True, size_sp=14, size_hint_y=None, height=dp(46))
+        self.run_btn = RButton(text_fa="ساخت خروجی", bold=True, size_sp=15, size_hint_y=None, height=dp(54))
         self.run_btn.bind(on_release=lambda *a: self.on_start())
         log_card = Card(size_hint_y=None, height=dp(78))
         log_scroll = ScrollView(size_hint_y=None, height=dp(60))
@@ -589,7 +603,7 @@ class ManualPricePopup(Popup):
         self._lock = False
 
         self.err_lbl = RLabel(text_fa="", color=RED, size_sp=10.5, size_hint_y=None, height=dp(18))
-        add_btn = RButton(text_fa="افزودن", size_hint_y=None, height=dp(42))
+        add_btn = RButton(text_fa="افزودن", size_hint_y=None, height=dp(48))
         add_btn.bind(on_release=lambda *a: self._add())
         content.add_widget(add_btn)
         content.add_widget(self.err_lbl)
@@ -599,9 +613,9 @@ class ManualPricePopup(Popup):
         list_scroll.add_widget(self.list_lbl)
         content.add_widget(list_scroll)
 
-        clear_btn = RButton(text_fa="پاک کردن همه", bg=(0.9, 0.3, 0.3, 1), size_hint_y=None, height=dp(38))
+        clear_btn = RButton(text_fa="پاک کردن همه", bg=(0.9, 0.3, 0.3, 1), size_hint_y=None, height=dp(46))
         clear_btn.bind(on_release=lambda *a: self._clear())
-        done_btn = RButton(text_fa="تأیید و بستن", size_hint_y=None, height=dp(42))
+        done_btn = RButton(text_fa="تأیید و بستن", size_hint_y=None, height=dp(48))
         done_btn.bind(on_release=lambda *a: self.dismiss())
         content.add_widget(clear_btn)
         content.add_widget(done_btn)
@@ -673,7 +687,7 @@ class PriceScreen(SectionScreen):
                                  extra_fa="(قیمت دستی: اضافه نشده)")
         self.body.add_widget(self.s_price)
         manual_btn = RButton(text_fa="باز کردن «قیمت دستی»", bg=(1, 0.95, 0.85, 1), fg=(0.7, 0.4, 0, 1),
-                             size_hint_y=None, height=dp(42))
+                             size_hint_y=None, height=dp(48))
         manual_btn.bind(on_release=lambda *a: self._open_manual())
         self.body.add_widget(manual_btn)
 
@@ -809,9 +823,9 @@ class OutletScreen(SectionScreen):
         self.mode = "build"
 
         # سوییچ حالت
-        seg = Card(size_hint_y=None, height=dp(90))
+        seg = Card(size_hint_y=None, height=dp(96))
         seg.add_widget(RLabel(text_fa="نوع کار را انتخاب کنید", color=MUTED, size_sp=10.5))
-        row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
         self.btn_build = RButton(text_fa="ساخت از لیست درصد", bg=ACCENT, fg=WHITE, size_sp=11)
         self.btn_update = RButton(text_fa="آپدیت درصدهای اوت‌لت", bg=(1, 1, 1, 1), fg=TEXT, size_sp=11)
         self.btn_build.bind(on_release=lambda *a: self.set_mode("build"))
@@ -973,16 +987,16 @@ class HomeScreen(Screen):
         root.add_widget(header)
 
         scroll = ScrollView()
-        grid = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12),
+        grid = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(14),
                           padding=(dp(16), dp(20), dp(16), dp(20)))
         grid.bind(minimum_height=grid.setter("height"))
         grid.add_widget(RLabel(text_fa="یکی از بخش‌ها را انتخاب کنید", color=MUTED, size_sp=12,
                                size_hint_y=None, height=dp(24), halign="center"))
         for key, title_fa in SECTIONS:
-            card = CardButton(orientation="horizontal", size_hint_y=None, height=dp(64),
-                               padding=(dp(16), dp(10)))
+            card = CardButton(orientation="horizontal", size_hint_y=None, height=dp(72),
+                               padding=(dp(18), dp(10)))
             card.bind(on_release=lambda inst, k=key: self.open_section(k))
-            lbl = RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=14, halign="center")
+            lbl = RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=15, halign="center")
             card.add_widget(lbl)
             grid.add_widget(card)
         scroll.add_widget(grid)
