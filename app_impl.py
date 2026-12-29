@@ -466,17 +466,19 @@ class SectionScreen(Screen):
             header._bg = RoundedRectangle(pos=header.pos, size=header.size, radius=[0, 0, dp(18), dp(18)])
         header.bind(pos=lambda *a: setattr(header._bg, "pos", header.pos),
                     size=lambda *a: setattr(header._bg, "size", header.size))
-        back = RButton(text_fa="بازگشت", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=13, size_hint_x=None,
-                       width=dp(96), height=dp(48))
+        back = RButton(text_fa="بازگشت", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=12, size_hint_x=None,
+                       width=dp(80), height=dp(48))
         back.bind(on_release=lambda *a: self.go_home())
         # دکمهٔ «تازه‌سازی نمایش»: راه فرار دستی و همیشه در دسترس، برای حالت
         # نادری که صفحه بعد از برگشت از انتخاب‌گر فایل خالی/سفید بماند و
         # اصلاح خودکار (در App.on_resume) کافی نباشد — با یک لمس صفحه را
         # مجبور به رسم دوبارهٔ کامل می‌کند، بدون از دست رفتن هیچ انتخابی.
-        refresh_btn = RButton(text_fa="↻", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=16, size_hint_x=None,
-                              width=dp(48), height=dp(48))
+        refresh_btn = RButton(text_fa="تازه", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=10.5, size_hint_x=None,
+                              width=dp(50), height=dp(48))
         refresh_btn.bind(on_release=lambda *a: self._manual_refresh())
-        header.add_widget(RLabel(text_fa=title_fa, bold=True, color=WHITE, size_sp=15))
+        title_lbl = RLabel(text_fa=title_fa, bold=True, color=WHITE, size_sp=13,
+                           size_hint_y=None, height=dp(64), shorten=True, shorten_from="right")
+        header.add_widget(title_lbl)
         header.add_widget(refresh_btn)
         header.add_widget(back)
         root.add_widget(header)
