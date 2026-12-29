@@ -34,7 +34,17 @@ import core
 from rtl import rtl
 
 # ---------------------------------------------------------------- پرمیژن اندروید
-if platform == "android":
+# توجه: این درخواست را عمداً اینجا (سطح ماژول، قبل از ساخته‌شدن پنجره/UI) صدا
+# نمی‌زنیم. طبق تجربهٔ شناخته‌شدهٔ جامعهٔ Kivy (و تأیید نگهدارندهٔ
+# python-for-android)، صدا زدن request_permissions پیش از آماده‌شدن UI می‌تواند
+# باعث شود بعداً، هر بار برنامه از یک اکتیویتی دیگر (مثل انتخاب‌گر فایل اندروید)
+# برمی‌گردد، صفحه کاملاً سیاه/بدون رندر بماند؛ این دقیقاً همان مشکلی بود که با
+# شواهد ایمولاتور (صفحه‌ای که حتی بعد از ۲۰ ثانیه هم رندر نمی‌شد) تأیید شد.
+# به‌جای آن، درخواست را در RahkaranApp.on_start (بعد از ساخته‌شدن کامل UI) انجام
+# می‌دهیم.
+def _request_storage_permissions():
+    if platform != "android":
+        return
     try:
         from android.permissions import Permission, request_permissions
         request_permissions([Permission.READ_EXTERNAL_STORAGE, Permission.WRITE_EXTERNAL_STORAGE])
@@ -1018,6 +1028,9 @@ class RahkaranApp(App):
         return True
 
     def on_start(self):
+        # درخواست پرمیژن‌ها را اینجا (بعد از ساخته‌شدن کامل UI) انجام می‌دهیم،
+        # نه در سطح ماژول؛ دلیل را در بالای فایل (کنار _request_storage_permissions) ببینید.
+        Clock.schedule_once(lambda dt: _request_storage_permissions(), 0.5)
         Clock.schedule_once(self._fix_scroll_now, 0)
         Clock.schedule_once(self._fix_scroll_now, 0.3)
 
