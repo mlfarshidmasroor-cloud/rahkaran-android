@@ -135,9 +135,8 @@ jobs:
             echo "---- wait a bit more for the GL surface to settle, then check again ----"
             sleep 5
             adb exec-out screencap -p > /tmp/screen_after_pick_settled.png || true
-            echo "---- harmless swipe (no button under it) to force an input-driven redraw, then check once more ----"
-            adb shell input swipe 160 300 160 305 50
-            sleep 3
+            echo "---- wait much longer still, with NO further input, to see if it ever repaints on its own ----"
+            sleep 15
             adb exec-out screencap -p > /tmp/screen_after_pick_poked.png || true
             adb logcat -d | tail -n 120
             sleep 2
