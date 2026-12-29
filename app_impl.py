@@ -469,7 +469,15 @@ class SectionScreen(Screen):
         back = RButton(text_fa="بازگشت", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=13, size_hint_x=None,
                        width=dp(96), height=dp(48))
         back.bind(on_release=lambda *a: self.go_home())
+        # دکمهٔ «تازه‌سازی نمایش»: راه فرار دستی و همیشه در دسترس، برای حالت
+        # نادری که صفحه بعد از برگشت از انتخاب‌گر فایل خالی/سفید بماند و
+        # اصلاح خودکار (در App.on_resume) کافی نباشد — با یک لمس صفحه را
+        # مجبور به رسم دوبارهٔ کامل می‌کند، بدون از دست رفتن هیچ انتخابی.
+        refresh_btn = RButton(text_fa="↻", bg=(1, 1, 1, 0.12), fg=WHITE, size_sp=16, size_hint_x=None,
+                              width=dp(48), height=dp(48))
+        refresh_btn.bind(on_release=lambda *a: self._manual_refresh())
         header.add_widget(RLabel(text_fa=title_fa, bold=True, color=WHITE, size_sp=15))
+        header.add_widget(refresh_btn)
         header.add_widget(back)
         root.add_widget(header)
 
@@ -513,6 +521,15 @@ class SectionScreen(Screen):
     # زیرکلاس‌ها این را پر می‌کنند
     def _build_body(self):
         raise NotImplementedError
+
+    def _manual_refresh(self):
+        app = App.get_running_app()
+        if app is not None:
+            if hasattr(app, "_fix_scroll_now"):
+                app._fix_scroll_now()
+            if hasattr(app, "_kick_redraw"):
+                app._kick_redraw()
+        setattr(self._main_scroll, "scroll_y", 1)
 
     def on_start(self):
         raise NotImplementedError
@@ -1058,6 +1075,18 @@ class RahkaranApp(App):
             Clock.schedule_once(lambda dt2: Window.remove_widget(dummy), 0)
         except Exception:
             Logger.error("RahkaranApp: _kick_redraw failed:\n" + traceback.format_exc())
+        try:
+            # بعضی درایورهای گرافیکی اندروید (برخلاف رندرر نرم‌افزاریِ شبیه‌ساز) تغییر
+            # یک ویجت کاملاً نامرئی را «بی‌اثر» تشخیص می‌دهند و از رسم دوبارهٔ واقعی صرف‌نظر
+            # می‌کنند؛ برای اطمینان بیشتر، یک تغییر عددیِ واقعی (هرچند نامحسوس) هم در
+            # شفافیت کل صفحه ایجاد می‌کنیم که قطعاً به‌عنوان تغییر پیکسلی شناسایی می‌شود.
+            root_widget = self.root
+            if root_widget is not None:
+                orig = root_widget.opacity
+                root_widget.opacity = max(0.0, orig - 0.01)
+                Clock.schedule_once(lambda dt2: setattr(root_widget, "opacity", orig), 0)
+        except Exception:
+            Logger.error("RahkaranApp: _kick_redraw opacity-nudge failed:\n" + traceback.format_exc())
 
     def on_resume(self):
         # هر بار برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل) برمی‌گردد
