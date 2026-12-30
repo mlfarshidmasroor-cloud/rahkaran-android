@@ -247,8 +247,9 @@ def show_popup(title_fa, msg_fa):
     box.add_widget(RWrapLabel(text_fa=msg_fa, size_hint_y=None))
     btn = RButton(text_fa="باشه", size_hint_y=None, height=dp(44))
     box.add_widget(btn)
-    pop = Popup(title=rtl(title_fa), title_font="VazirBold", content=box,
-                size_hint=(0.88, None), height=dp(220))
+    pop = Popup(title=rtl(title_fa), title_font="VazirBold", title_color=NAVY, content=box,
+                size_hint=(0.88, None), height=dp(220),
+                background="", background_color=BG, separator_color=ACCENT)
     btn.bind(on_release=lambda *a: pop.dismiss())
     pop.open()
 
@@ -661,8 +662,9 @@ class ManualPricePopup(Popup):
         content.add_widget(clear_btn)
         content.add_widget(done_btn)
 
-        super().__init__(title=rtl("قیمت دستی مدل کالا"), title_font="VazirBold",
-                          content=content, size_hint=(0.92, 0.92), **kw)
+        super().__init__(title=rtl("قیمت دستی مدل کالا"), title_font="VazirBold", title_color=NAVY,
+                          content=content, size_hint=(0.92, 0.92),
+                          background="", background_color=BG, separator_color=ACCENT, **kw)
         self._refresh()
 
     def _calc(self, src):
