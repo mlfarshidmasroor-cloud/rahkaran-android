@@ -88,6 +88,9 @@ jobs:
           script: |
             adb logcat -G 16M || true
             adb logcat -c
+            echo "---- force system-wide dark mode ON (to reproduce the force-dark rendering bug reported on a real phone) ----"
+            adb shell cmd uimode night yes || true
+            adb shell settings put secure ui_night_mode 2 || true
             adb install -r apk/test.apk
             # مجوزهای حافظه را از قبل می‌دهیم تا دیالوگ سیستمی روی صفحه نیاید و
             # مختصات لمس (تپ) قابل‌اعتماد بماند.
@@ -117,6 +120,12 @@ jobs:
             adb shell input tap 160 184
             sleep 2
             adb exec-out screencap -p > /tmp/screen_after_tap.png || true
+            echo "---- tap 'باز کردن «قیمت دستی»' to open the manual-price popup (reproduces the dark-mode force-dark bug report) ----"
+            adb shell input tap 160 365
+            sleep 2
+            adb exec-out screencap -p > /tmp/screen_manual_popup.png || true
+            adb shell input keyevent KEYCODE_BACK
+            sleep 1
             echo "---- tap 'انتخاب فایل' on the first file-step card (open the real file picker) ----"
             adb shell input tap 160 191
             sleep 3
@@ -175,6 +184,7 @@ jobs:
           files: |
             /tmp/screen.png
             /tmp/screen_after_tap.png
+            /tmp/screen_manual_popup.png
             /tmp/screen_picker.png
             /tmp/screen_picker_drawer.png
             /tmp/screen_picker_downloads.png

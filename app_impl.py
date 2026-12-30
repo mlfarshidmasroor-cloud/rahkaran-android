@@ -53,6 +53,27 @@ def _request_storage_permissions():
     except Exception:
         pass
 
+
+def _disable_force_dark():
+    """اندروید ۱۰ به بعد، وقتی حالت تاریک سیستم روشن است و برنامه صراحتاً
+    پشتیبانی از آن را اعلام نکرده باشد، به‌صورت خودکار سعی می‌کند رنگ‌های
+    روشنِ صفحه را با یک فیلتر گرافیکی («Force Dark») تیره کند — حتی برای
+    محتوایی که مستقیماً با OpenGL (مثل Kivy) رسم می‌شود. همین دقیقاً باگی
+    بود که کاربر دید: پس‌زمینهٔ سفید/روشنِ بعضی ویجت‌ها (مثلاً پاپ‌آپ «قیمت
+    دستی») سیاه/نامرئی می‌شد در حالی‌که دکمه‌ها و متن‌ها درست دیده می‌شدند —
+    یک «رندر فریزشده» واقعی نبود، بلکه یک فیلتر رنگیِ ناخواسته بود که روی
+    گوشی‌هایی با حالت تاریک سیستمی فعال اتفاق می‌افتاد (و چون شبیه‌سازهای ما
+    حالت تاریک نداشتند، این‌جا هیچ‌وقت دیده نمی‌شد). این تابع آن فیلتر را
+    صریحاً برای کل پنجرهٔ برنامه خاموش می‌کند."""
+    if platform != "android":
+        return
+    try:
+        from android import mActivity
+        decor = mActivity.getWindow().getDecorView()
+        decor.setForceDarkAllowed(False)
+    except Exception:
+        pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_REG = os.path.join(HERE, "fonts", "Vazirmatn-Regular.ttf")
 FONT_BOLD = os.path.join(HERE, "fonts", "Vazirmatn-SemiBold.ttf")
@@ -525,6 +546,7 @@ class SectionScreen(Screen):
         raise NotImplementedError
 
     def _manual_refresh(self):
+        _disable_force_dark()
         app = App.get_running_app()
         if app is not None:
             if hasattr(app, "_fix_scroll_now"):
@@ -1048,6 +1070,7 @@ class RahkaranApp(App):
     title = "ابزار ایمپورت راهکاران"
 
     def build(self):
+        _disable_force_dark()
         self.icon = os.path.join(HERE, "assets", "icon.png")
         sm = ScreenManager()
         sm.add_widget(HomeScreen(self, name="home"))
@@ -1092,6 +1115,7 @@ class RahkaranApp(App):
 
     def on_resume(self):
         # هر بار برنامه از یک اکتیویتی دیگر (مثلاً انتخاب‌گر فایل) برمی‌گردد
+        _disable_force_dark()
         Clock.schedule_once(self._fix_scroll_now, 0)
         Clock.schedule_once(self._fix_scroll_now, 0.3)
         Clock.schedule_once(self._fix_scroll_now, 1.0)
