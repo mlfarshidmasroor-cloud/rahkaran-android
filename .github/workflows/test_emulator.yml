@@ -121,7 +121,7 @@ jobs:
             sleep 2
             adb exec-out screencap -p > /tmp/screen_after_tap.png || true
             echo "---- tap 'باز کردن «قیمت دستی»' to open the manual-price popup (reproduces the dark-mode force-dark bug report) ----"
-            adb shell input tap 160 365
+            adb shell input tap 160 384
             sleep 2
             adb exec-out screencap -p > /tmp/screen_manual_popup.png || true
             adb shell input keyevent KEYCODE_BACK
