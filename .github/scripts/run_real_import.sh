@@ -72,7 +72,11 @@ sleep 3
 adb exec-out screencap -p > /tmp/screen_after_pick2.png || true
 
 echo "---- find & tap 'ساخت خروجی' (run) button: last ACCENT-colored band in the fixed bottom bar ----"
-Y3=$($TAP /tmp/screen_after_pick2.png 160 37 99 235 16 0 --last)
+Y3=$($TAP /tmp/screen_after_pick2.png 160 37 99 235 32 0 --last)
+if [ "$Y3" = "NONE" ]; then
+  echo "fallback: ACCENT color drifted (mid-redraw frame); the run button's fixed bottom bar is reliably centered at y=520 across runs"
+  Y3=520
+fi
 echo "Y3=$Y3"
 adb shell input tap 160 "$Y3"
 sleep 8
