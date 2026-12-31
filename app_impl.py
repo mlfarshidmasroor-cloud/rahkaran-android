@@ -333,7 +333,20 @@ def _patch_plyer_downloads_handler():
                 return p
         except Exception:
             pass
-        return _copy_content_uri_to_cache(uri)
+        # قبلاً اینجا مستقیماً _copy_content_uri_to_cache(uri) را روی ترد اصلی
+        # (UI) اجرا می‌کردیم: این تابع از onActivityResult (یعنی خودِ ترد
+        # اصلی) صدا زده می‌شود، و کپیِ یک فایل واقعی (مثلاً چند مگابایتی) از
+        # طریق ContentResolver می‌تواند روی گوشی‌های واقعی (برخلاف
+        # امولاتورهای تست) چند ده ثانیه طول بکشد. در این مدت کل رابط کاربری
+        # قفل می‌شود؛ در گوشی‌های واقعی این دقیقاً همان چیزی بود که کاربر
+        # می‌دید: صفحه‌ای خاکستری/خراب و درنهایت بسته‌شدن برنامه (که سیستم‌عامل
+        # برنامهٔ بی‌پاسخ را می‌بندد). برای رفع این مشکل، فقط نشانی content://
+        # را برمی‌گردانیم؛ کپیِ واقعی در FileStep._set_path_cb و روی یک ترد
+        # جداگانه (نه ترد اصلی) انجام می‌شود.
+        try:
+            return "pending-copy://" + uri.toString()
+        except Exception:
+            return _copy_content_uri_to_cache(uri)
 
     AndroidFileChooser._handle_downloads_documents = staticmethod(_patched)
     _plyer_downloads_patched = True
@@ -418,6 +431,37 @@ class FileStep(Card):
 
     def _set_path_cb(self, on_pick):
         def _(path):
+            if path.startswith("pending-copy://"):
+                # فایل از طریق میان‌بر «Downloads» انتخاب شده و هنوز واقعاً
+                # خوانده/کپی نشده (نگاه کنید به _patch_plyer_downloads_handler).
+                # این کار را اینجا، روی یک ترد جداگانه، انجام می‌دهیم تا برای
+                # فایل‌های بزرگِ واقعی رابط کاربری قفل یا خراب نشود.
+                uri_str = path[len("pending-copy://"):]
+                self.path_lbl.text_fa = "در حال آماده‌سازی فایل… لطفاً صبر کنید"
+
+                def work():
+                    try:
+                        from jnius import autoclass
+                        Uri = autoclass("android.net.Uri")
+                        uri = Uri.parse(uri_str)
+                        real_path = _copy_content_uri_to_cache(uri)
+                        Clock.schedule_once(lambda dt: _done(real_path))
+                    except Exception as e:
+                        msg = f"{type(e).__name__}: {e}"
+                        Clock.schedule_once(lambda dt: _err(msg))
+
+                def _done(real_path):
+                    self.path = real_path
+                    self.path_lbl.text_fa = os.path.basename(real_path)
+                    on_pick(real_path)
+
+                def _err(msg):
+                    self.path_lbl.text_fa = "(فایلی انتخاب نشده)"
+                    warn("خواندن فایل انتخابی با خطا مواجه شد:\n" + msg +
+                         "\nلطفاً دوباره تلاش کنید (یا فایل را از پوشهٔ دیگری انتخاب کنید).")
+
+                threading.Thread(target=work, daemon=True).start()
+                return
             self.path = path
             self.path_lbl.text_fa = os.path.basename(path)
             on_pick(path)
