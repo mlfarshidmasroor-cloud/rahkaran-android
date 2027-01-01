@@ -58,6 +58,21 @@ jobs:
           pip install --upgrade pip
           pip install buildozer==1.5.0 cython==0.29.36
 
+      - name: Use a fixed debug-signing keystore (not a fresh one per build)
+        # این بخش مهم است: بدون این، هر بار که buildozer روی این رانرِ تازه/خالی
+        # اجرا می‌شود، چون ~/.android/debug.keystore وجود ندارد، p4a یک
+        # کلیدِ امضای کاملاً تصادفی و تازه می‌سازد. نتیجه: هر APK منتشرشده
+        # با یک کلید متفاوت از نسخهٔ قبلی امضا می‌شود، و اندروید نصبِ آن را
+        # روی نسخهٔ قبلاً نصب‌شده رد می‌کند (خطای "برنامه نصب نشد" که معمولاً
+        # بی‌صدا/گیج‌کننده است) — یعنی کاربر فکر می‌کند بروزرسانی کرده، ولی
+        # در واقع همان نسخهٔ قدیمی (با همان باگ‌ها) روی گوشی باقی می‌ماند.
+        # با کپی‌کردن یک کلید ثابت (که در خودِ مخزن نگه داشته می‌شود) به
+        # مسیر پیش‌فرض، همهٔ بیلدهای آینده با یک کلید یکسان امضا می‌شوند و
+        # نصب روی نسخهٔ قبلی همیشه کار می‌کند.
+        run: |
+          mkdir -p ~/.android
+          cp .github/keystore/debug.keystore ~/.android/debug.keystore
+
       - name: Build with Buildozer
         run: |
           yes | buildozer android debug
