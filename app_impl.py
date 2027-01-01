@@ -352,15 +352,74 @@ def _patch_plyer_downloads_handler():
     _plyer_downloads_patched = True
 
 
+_pick_request_seq = [0x4000]
+
+
+def _pick_file_native_android(on_path, on_fail):
+    """انتخاب‌گر فایل اندروید را مستقیم و بدون واسطهٔ plyer باز می‌کند.
+
+    چرا: اصلاحِ قبلی (رفع باگ فریز/کرش) فقط یک مسیرِ خاصِ داخلیِ plyer
+    (میان‌بر «Downloads») را اصلاح می‌کرد. بعد از آن اصلاح، کاربر دوباره
+    همان مشکل را گزارش کرد؛ یعنی احتمالاً هر مسیر دیگری که برای رسیدن به
+    فایل طی می‌شود (مثلاً انتخاب از تب «Recent»، درایو ابری، یا هر
+    ارائه‌دهندهٔ سندِ دیگر) از متدِ داخلیِ دیگری در plyer عبور می‌کند که ما
+    اصلاح نکرده بودیم و همچنان می‌تواند کاری کُند و مسدودکننده را روی ترد
+    اصلی (UI) انجام دهد. برای بستن کامل این راه، دیگر هیچ بخشی از منطقِ
+    داخلیِ plyer برای باز کردن/خواندن فایل استفاده نمی‌شود: خودمان
+    انتخاب‌گر اندروید (Storage Access Framework) را باز می‌کنیم و خودمان
+    onActivityResult را می‌گیریم. در این تابعِ ما، بلافاصله بعد از گرفتن
+    نشانی (URI) انتخاب‌شده برمی‌گردیم (بدون هیچ کار دیگری روی ترد اصلی)؛
+    خواندن/کپیِ واقعیِ محتوای فایل همیشه روی یک ترد جداگانه انجام می‌شود،
+    صرف‌نظر از این‌که فایل از کدام پوشه/ارائه‌دهنده انتخاب شده باشد."""
+    from android import activity, mActivity
+    from jnius import autoclass
+
+    Intent = autoclass("android.content.Intent")
+    RESULT_OK = -1
+
+    _pick_request_seq[0] += 1
+    request_code = _pick_request_seq[0]
+
+    intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+    intent.addCategory(Intent.CATEGORY_OPENABLE)
+    intent.setType("*/*")
+
+    listener_box = [None]
+
+    def _on_result(req_code, result_code, data):
+        if req_code != request_code:
+            return
+        try:
+            activity.unbind(on_activity_result=listener_box[0])
+        except Exception:
+            pass
+        if result_code != RESULT_OK or data is None:
+            return
+        try:
+            uri = data.getData()
+        except Exception as e:
+            Clock.schedule_once(lambda dt: on_fail(f"{type(e).__name__}: {e}"))
+            return
+        if uri is None:
+            return
+
+        def work():
+            try:
+                dest = _copy_content_uri_to_cache(uri)
+            except Exception as e:
+                msg = f"{type(e).__name__}: {e}"
+                Clock.schedule_once(lambda dt: on_fail(msg))
+                return
+            Clock.schedule_once(lambda dt: on_path(dest))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    listener_box[0] = _on_result
+    activity.bind(on_activity_result=_on_result)
+    mActivity.startActivityForResult(intent, request_code)
+
+
 def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
-    try:
-        from plyer import filechooser
-    except Exception as e:
-        warn(f"امکان بازکردن انتخاب‌گر فایل نیست: {e}")
-        return
-
-    _patch_plyer_downloads_handler()
-
     def _fix_scroll(dt=None):
         app = App.get_running_app()
         if app is not None and hasattr(app, "_fix_scroll_now"):
@@ -371,7 +430,7 @@ def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
         if app is not None and hasattr(app, "_kick_redraw"):
             app._kick_redraw()
 
-    def cb(selection):
+    def _after_pick(dt=None):
         # برگشتن از انتخاب‌گر فایل اندروید سرفیس GL را دوباره می‌سازد و می‌تواند
         # موقعیت اسکرول صفحه را به‌هم بزند یا باعث شود صفحه کاملاً سیاه بماند؛
         # صرف‌نظر از موفق یا ناموفق بودن انتخاب، هر دو را اصلاح می‌کنیم.
@@ -381,6 +440,34 @@ def pick_file(on_path, title_fa="انتخاب فایل اکسل"):
         Clock.schedule_once(_kick, 0)
         Clock.schedule_once(_kick, 0.3)
         Clock.schedule_once(_kick, 1.0)
+
+    def _on_path(path):
+        _after_pick()
+        on_path(path)
+
+    def _on_fail(msg):
+        _after_pick()
+        warn("خواندن فایل انتخابی با خطا مواجه شد:\n" + msg +
+             "\nلطفاً دوباره تلاش کنید (یا فایل را از پوشهٔ دیگری انتخاب کنید).")
+
+    try:
+        _pick_file_native_android(_on_path, _on_fail)
+        return
+    except Exception:
+        pass
+
+    # این مسیر فقط برای زمانی است که ماژول android در دسترس نباشد (مثلاً
+    # اجرای آزمایشی روی دسکتاپ، نه خودِ اپ اندروید واقعی).
+    try:
+        from plyer import filechooser
+    except Exception as e:
+        warn(f"امکان بازکردن انتخاب‌گر فایل نیست: {e}")
+        return
+
+    _patch_plyer_downloads_handler()
+
+    def cb(selection):
+        _after_pick()
         if selection:
             Clock.schedule_once(lambda dt: on_path(selection[0]))
 
