@@ -30,6 +30,13 @@ android.accept_sdk_license = True
 android.archs = arm64-v8a, armeabi-v7a
 android.allow_backup = True
 
+# androidx.documentfile.provider.DocumentFile لازم است تا برنامه بتواند
+# فایل‌های خروجی را (علاوه بر پوشهٔ داخلیِ همیشگی) در پوشه‌ای که خودِ کاربر
+# از طریق انتخاب‌گر اندروید (Storage Access Framework) انتخاب می‌کند هم
+# بنویسد.
+android.enable_androidx = True
+android.gradle_dependencies = androidx.documentfile:documentfile:1.0.1
+
 [buildozer]
 log_level = 2
 warn_on_root = 0

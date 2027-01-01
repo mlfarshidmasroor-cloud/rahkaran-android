@@ -131,6 +131,138 @@ def save_cfg(d):
         pass
 
 
+# ===================================================== محل ذخیرهٔ فایل‌های خروجی (اختیاری، غیر از پوشهٔ داخلیِ پیش‌فرض)
+def get_output_tree_uri():
+    return load_cfg().get("output_tree_uri") or ""
+
+
+def set_output_tree_uri(uri_str, name=""):
+    save_cfg({"output_tree_uri": uri_str or "", "output_tree_name": name or ""})
+
+
+def get_output_tree_name():
+    return load_cfg().get("output_tree_name") or ""
+
+
+def pick_output_folder(on_done, on_fail):
+    """پوشه‌ای را که کاربر برای ذخیرهٔ (همچنین) خروجی‌ها انتخاب می‌کند باز
+    می‌کند (Storage Access Framework، ACTION_OPEN_DOCUMENT_TREE) و دسترسی آن
+    را برای همیشه (تا وقتی برنامه نصب است) نگه می‌دارد. محتوای داخلیِ برنامه
+    (app_dir) تغییری نمی‌کند و همیشه به‌عنوان نسخهٔ اصلی/مطمئن باقی می‌ماند؛
+    این فقط یک کپیِ اضافه به پوشهٔ انتخابیِ کاربر است."""
+    try:
+        from android import activity, mActivity
+        from jnius import autoclass
+    except Exception as e:
+        on_fail(f"{type(e).__name__}: {e}")
+        return
+
+    Intent = autoclass("android.content.Intent")
+    RESULT_OK = -1
+
+    _pick_request_seq[0] += 1
+    request_code = _pick_request_seq[0]
+
+    intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+
+    listener_box = [None]
+
+    def _on_result(req_code, result_code, data):
+        if req_code != request_code:
+            return
+        try:
+            activity.unbind(on_activity_result=listener_box[0])
+        except Exception:
+            pass
+        if result_code != RESULT_OK or data is None:
+            return
+        try:
+            uri = data.getData()
+            if uri is None:
+                return
+            flags = (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            mActivity.getContentResolver().takePersistableUriPermission(uri, flags)
+            DocumentFile = autoclass("androidx.documentfile.provider.DocumentFile")
+            tree = DocumentFile.fromTreeUri(mActivity, uri)
+            name = ""
+            try:
+                name = tree.getName() or ""
+            except Exception:
+                pass
+            uri_str = uri.toString()
+        except Exception as e:
+            Clock.schedule_once(lambda dt, e=e: on_fail(f"{type(e).__name__}: {e}"))
+            return
+        Clock.schedule_once(lambda dt: on_done(uri_str, name))
+
+    listener_box[0] = _on_result
+    activity.bind(on_activity_result=_on_result)
+    try:
+        mActivity.startActivityForResult(intent, request_code)
+    except Exception as e:
+        try:
+            activity.unbind(on_activity_result=_on_result)
+        except Exception:
+            pass
+        on_fail(f"{type(e).__name__}: {e}")
+
+
+def copy_files_to_output_tree(file_paths, log=None):
+    """فایل‌های خروجیِ داخلی (که قبلاً با موفقیت در app_dir ساخته شده‌اند) را
+    علاوه بر آن، در پوشهٔ خروجیِ انتخابیِ کاربر (اگر تنظیم شده باشد) هم کپی
+    می‌کند. اگر پوشه‌ای تنظیم نشده یا دسترسی آن (مثلاً بعد از حذف/جابه‌جایی
+    پوشه توسط کاربر) دیگر معتبر نباشد، بی‌صدا نادیده گرفته می‌شود — نسخهٔ
+    داخلی (app_dir) که همیشه معتبر است هرگز تحت تأثیر قرار نمی‌گیرد."""
+    uri_str = get_output_tree_uri()
+    if not uri_str:
+        return
+    try:
+        from android import mActivity
+        from jnius import autoclass
+
+        Uri = autoclass("android.net.Uri")
+        DocumentFile = autoclass("androidx.documentfile.provider.DocumentFile")
+        FileInputStream = autoclass("java.io.FileInputStream")
+
+        tree_uri = Uri.parse(uri_str)
+        tree = DocumentFile.fromTreeUri(mActivity, tree_uri)
+        if tree is None or not tree.canWrite():
+            if log:
+                log("⚠ پوشهٔ انتخابی برای ذخیرهٔ خروجی دیگر در دسترس نیست؛ فقط نسخهٔ داخلی ذخیره شد.")
+            return
+        resolver = mActivity.getContentResolver()
+        for path in file_paths:
+            fname = os.path.basename(path)
+            try:
+                existing = tree.findFile(fname)
+                if existing is not None:
+                    existing.delete()
+                mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        if fname.lower().endswith(".xlsx") else "application/octet-stream")
+                doc = tree.createFile(mime, fname)
+                out_stream = resolver.openOutputStream(doc.getUri())
+                in_stream = FileInputStream(path)
+                buf = bytearray(65536)
+                try:
+                    while True:
+                        n = in_stream.read(buf)
+                        if n == -1:
+                            break
+                        out_stream.write(buf, 0, n)
+                    out_stream.flush()
+                finally:
+                    out_stream.close()
+                    in_stream.close()
+            except Exception as e:
+                if log:
+                    log(f"⚠ کپی «{fname}» در پوشهٔ انتخابی ناموفق بود: {type(e).__name__}: {e}")
+        if log:
+            log(f"📁 فایل‌ها همچنین در پوشهٔ انتخابیِ شما («{get_output_tree_name() or uri_str}») کپی شدند.")
+    except Exception as e:
+        if log:
+            log(f"⚠ کپی به پوشهٔ انتخابی ناموفق بود: {type(e).__name__}: {e}")
+
+
 def fmt(n):
     try:
         return f"{int(n):,}"
@@ -309,6 +441,31 @@ def _copy_content_uri_to_cache(uri):
     return dest
 
 
+def _query_display_name(uri, default=""):
+    """فقط نام نمایشیِ فایل را (بدون خواندن محتوا) از ContentResolver می‌گیرد؛
+    برای بررسیِ سریعِ پسوند قبل از کپیِ کامل فایل استفاده می‌شود."""
+    from android import mActivity
+
+    name = default
+    try:
+        resolver = mActivity.getContentResolver()
+        cursor = resolver.query(uri, None, None, None, None)
+        if cursor is not None:
+            if cursor.moveToFirst():
+                idx = cursor.getColumnIndex("_display_name")
+                if idx >= 0:
+                    n = cursor.getString(idx)
+                    if n:
+                        name = n
+            cursor.close()
+    except Exception:
+        pass
+    return name
+
+
+_ALLOWED_EXTS = (".xlsx", ".xls")
+
+
 def _patch_plyer_downloads_handler():
     """اصلاح یک باگ شناخته‌شده و رفع‌نشدهٔ کتابخانهٔ plyer: هنگام انتخاب فایل از
     میانبر «Downloads» در انتخاب‌گر فایل اندروید (نسخه‌های جدید)، شناسهٔ سند
@@ -404,11 +561,21 @@ def _pick_file_native_android(on_path, on_fail):
             return
 
         def work():
+            name = _query_display_name(uri, default="")
+            if name and not name.lower().endswith(_ALLOWED_EXTS):
+                Clock.schedule_once(lambda dt: on_fail(
+                    "فقط فایل اکسل (با پسوند xlsx. یا xls.) قابل انتخاب است.\n"
+                    "فایل انتخابی شما: " + name))
+                return
             try:
                 dest = _copy_content_uri_to_cache(uri)
             except Exception as e:
                 msg = f"{type(e).__name__}: {e}"
                 Clock.schedule_once(lambda dt: on_fail(msg))
+                return
+            if not dest.lower().endswith(_ALLOWED_EXTS):
+                Clock.schedule_once(lambda dt: on_fail(
+                    "فقط فایل اکسل (با پسوند xlsx. یا xls.) قابل انتخاب است."))
                 return
             Clock.schedule_once(lambda dt: on_path(dest))
 
@@ -742,6 +909,20 @@ class SectionScreen(Screen):
         self._log("")
         self._log("✔ پایان؛ خروجی با موفقیت ساخته شد.")
         self._log(f"مسیر ذخیره: {self.out_dir}")
+        # نسخهٔ داخلی (همیشه معتبر) بالا قبلاً با موفقیت ساخته شده؛ اگر کاربر
+        # پوشهٔ دیگری هم برای خروجی تنظیم کرده باشد، یک کپیِ اضافه از همان
+        # فایل‌ها آنجا هم گذاشته می‌شود (بدون تأثیر بر نسخهٔ داخلی در صورت خطا).
+        if get_output_tree_uri():
+            try:
+                paths = [os.path.join(self.out_dir, f) for f in os.listdir(self.out_dir)
+                         if f.lower().endswith((".xlsx", ".xls"))]
+            except Exception:
+                paths = []
+            if paths:
+                def _copy_work():
+                    copy_files_to_output_tree(
+                        paths, log=lambda m: Clock.schedule_once(lambda dt, m=m: self._log(m)))
+                threading.Thread(target=_copy_work, daemon=True).start()
         self.on_done(res)
 
     def _fail(self, msg):
@@ -823,10 +1004,43 @@ class ManualPricePopup(Popup):
             self.err_lbl.text_fa = str(e)
             return
         self.err_lbl.text_fa = ""
+        if model in self.manual and abs(self.manual[model] - base) > 0.5:
+            # این مدل قبلاً قیمت دیگری داشت و عدد تازه هم فرق محسوسی دارد —
+            # معمولاً نشانهٔ تایپ اشتباه (مثلاً یک رقم صفر اضافه) است، نه یک
+            # اصلاح عمدی؛ قبل از جایگزینی، از کاربر تأیید می‌گیریم.
+            old = self.manual[model]
+
+            def _confirm_replace():
+                self.manual[model] = base
+                self.e_model.text = self.e_tax.text = self.e_base.text = ""
+                self._last = None
+                self._refresh()
+
+            self._ask_replace_confirm(model, old, base, _confirm_replace)
+            return
         self.manual[model] = base
         self.e_model.text = self.e_tax.text = self.e_base.text = ""
         self._last = None
         self._refresh()
+
+    def _ask_replace_confirm(self, model, old, new, on_yes):
+        box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(12))
+        box.add_widget(RWrapLabel(
+            text_fa=f"برای مدل {model} قبلاً قیمتی با «فی {fmt(old)}» ثبت شده بود. "
+                    f"عدد تازه «فی {fmt(new)}» با آن خیلی فرق دارد — اگر اشتباه تایپی نبوده، تأیید کنید.",
+            size_sp=11, color=TEXT, size_hint_y=None))
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        yes_btn = RButton(text_fa="بله، جایگزین شود", size_hint_y=None, height=dp(48))
+        no_btn = RButton(text_fa="انصراف", bg=(0.9, 0.3, 0.3, 1), size_hint_y=None, height=dp(48))
+        row.add_widget(no_btn)
+        row.add_widget(yes_btn)
+        box.add_widget(row)
+        pop = Popup(title=rtl("بررسیِ تغییر قیمت"), title_font="VazirBold", title_color=NAVY, content=box,
+                    size_hint=(0.88, None), height=dp(240),
+                    background="", background_color=BG, separator_color=ACCENT)
+        yes_btn.bind(on_release=lambda *a: (pop.dismiss(), on_yes()))
+        no_btn.bind(on_release=lambda *a: pop.dismiss())
+        pop.open()
 
     def _clear(self):
         self.manual.clear()
@@ -1139,6 +1353,59 @@ SECTIONS = [
 ]
 
 
+class OutputFolderPopup(Popup):
+    """تنظیم پوشه‌ای که کاربر خودش انتخاب می‌کند تا فایل‌های خروجی، علاوه بر
+    محل همیشگی/داخلیِ برنامه (که همیشه کار می‌کند)، آنجا هم ذخیره شوند."""
+
+    def __init__(self, **kw):
+        content = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(12))
+        content.add_widget(RWrapLabel(
+            text_fa="فایل‌های خروجی همیشه داخل خودِ برنامه ذخیره می‌شوند (همیشه در دسترس است). "
+                    "اگر اینجا یک پوشه انتخاب کنید، از این پس یک نسخهٔ اضافه از فایل‌های خروجی در همان "
+                    "پوشه هم ذخیره می‌شود.",
+            color=MUTED, size_sp=10.5, size_hint_y=None))
+        self.cur_lbl = RWrapLabel(text_fa="", bold=True, color=TEXT, size_sp=12, size_hint_y=None)
+        content.add_widget(self.cur_lbl)
+
+        pick_btn = RButton(text_fa="انتخاب پوشه", size_hint_y=None, height=dp(50))
+        pick_btn.bind(on_release=lambda *a: self._pick())
+        content.add_widget(pick_btn)
+
+        clear_btn = RButton(text_fa="بازگشت به پیش‌فرض (فقط داخل برنامه)", bg=(0.9, 0.3, 0.3, 1),
+                             size_hint_y=None, height=dp(48))
+        clear_btn.bind(on_release=lambda *a: self._clear())
+        content.add_widget(clear_btn)
+
+        close_btn = RButton(text_fa="بستن", size_hint_y=None, height=dp(46))
+        close_btn.bind(on_release=lambda *a: self.dismiss())
+        content.add_widget(close_btn)
+
+        super().__init__(title=rtl("محل ذخیرهٔ فایل‌های خروجی"), title_font="VazirBold", title_color=NAVY,
+                          content=content, size_hint=(0.9, 0.62),
+                          background="", background_color=BG, separator_color=ACCENT, **kw)
+        self._refresh()
+
+    def _refresh(self):
+        name = get_output_tree_name()
+        self.cur_lbl.text_fa = ("پوشهٔ فعلی: " + name) if name else "پوشهٔ فعلی: (پیش‌فرض، فقط داخل برنامه)"
+
+    def _pick(self):
+        def done(uri_str, name):
+            set_output_tree_uri(uri_str, name)
+            self._refresh()
+            show_popup("انجام شد", "از این پس، فایل‌های خروجی علاوه بر محل همیشگی، در پوشهٔ «" +
+                       (name or "انتخابی") + "» هم ذخیره می‌شوند.")
+
+        def fail(msg):
+            warn("انتخاب پوشه با خطا مواجه شد:\n" + msg)
+
+        pick_output_folder(done, fail)
+
+    def _clear(self):
+        set_output_tree_uri("", "")
+        self._refresh()
+
+
 class HomeScreen(Screen):
     def __init__(self, app_ref, **kw):
         super().__init__(**kw)
@@ -1173,6 +1440,12 @@ class HomeScreen(Screen):
             lbl = RLabel(text_fa=title_fa, bold=True, color=NAVY, size_sp=15, halign="center")
             card.add_widget(lbl)
             grid.add_widget(card)
+
+        settings_btn = RButton(text_fa="📁 محل ذخیرهٔ فایل‌های خروجی", bg=(1, 1, 1, 1), fg=NAVY,
+                                size_hint_y=None, height=dp(52))
+        settings_btn.bind(on_release=lambda *a: OutputFolderPopup().open())
+        grid.add_widget(settings_btn)
+
         scroll.add_widget(grid)
         root.add_widget(scroll)
         # ScrollView میتواند درست بعد از ساخت، چون ارتفاع واقعی grid با یک فریم تأخیر
